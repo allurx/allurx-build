@@ -22,7 +22,7 @@
         "@types/node": "24.19.2",
         "eslint": "10.15.0",
         "jiti": "2.7.0",
-        "prettier": "3.9.10",
+        "prettier": "3.10.1",
         "typescript": "6.0.3"
     },
     "prettier": "@allurx/js-config/prettier"
