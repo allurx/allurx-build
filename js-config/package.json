@@ -71,7 +71,7 @@
     "devDependencies": {
         "@types/node": "24.19.2",
         "eslint": "10.15.0",
-        "prettier": "3.10.1",
+        "prettier": "3.10.2",
         "typescript": "6.0.3",
         "vite": "8.3.4",
         "jiti": "2.7.0"
