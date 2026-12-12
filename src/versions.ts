@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { upstream } from "./upstream.ts";
 import { posix, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { local, discover, tags, type Snapshot } from "./version-sources.ts";
@@ -215,6 +216,8 @@ async function main() {
             only: { type: "string", multiple: true },
             repo: { type: "string", multiple: true },
             branch: { type: "string", multiple: true },
+            upstream: { type: "boolean" },
+            "public-npm": { type: "string", multiple: true },
             json: { type: "boolean" },
         },
     });
@@ -224,10 +227,12 @@ async function main() {
     const root = await local(process.cwd());
     const base = targets(root, await tags(gaps));
     if (Object.values(base).includes(null)) gaps.push("incomplete release baseline");
+    const snapshots = [root];
     const results = [inspect(root, base, true)];
     for (const dir of new Set((values.repo ?? []).map((p) => resolve(p)))) {
         if (dir !== process.cwd()) {
             const item = await local(dir);
+            snapshots.push(item);
             results.push(
                 inspect(
                     item,
@@ -241,6 +246,7 @@ async function main() {
     }
     if (values.owner) {
         for (const item of await discover(values.owner, gaps, values.branch, values.only)) {
+            snapshots.push(item);
             results.push(inspect(item, base, item.source.startsWith("allurx/allurx-build@")));
         }
     }
@@ -249,9 +255,12 @@ async function main() {
             ? "authorized subset"
             : "public only; private coverage unknown"
         : "local only";
-    if (values.json) console.log(JSON.stringify({ coverage, base, gaps, results }, null, 2));
+    const releases = values.upstream ? await upstream(snapshots, values["public-npm"]) : undefined;
+    if (releases?.some((r) => !r.target || !r.actual)) gaps.push("incomplete upstream coverage");
+    if (values.json) console.log(JSON.stringify({ coverage, base, gaps, results, releases }, null, 2));
     else {
         console.log(coverage, base);
+        for (const row of releases ?? []) console.log(JSON.stringify(row));
         for (const gap of gaps) console.log("! " + gap);
         for (const result of results) {
             console.log(result.source, result.kind, result.signals.join(", "));
@@ -262,7 +271,10 @@ async function main() {
     }
     if (gaps.length || results.some((r) => r.gaps.length || r.rows.some((row) => row.state === "unknown")))
         process.exitCode = 2;
-    else if (results.some((r) => r.kind !== "unconnected" && r.rows.some((row) => row.state === "drift")))
+    else if (
+        releases?.some((r) => r.reason !== "match") ||
+        results.some((r) => r.kind !== "unconnected" && r.rows.some((row) => row.state === "drift"))
+    )
         process.exitCode = 1;
 }
 
