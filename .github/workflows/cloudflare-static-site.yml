@@ -35,7 +35,7 @@ permissions:
 jobs:
     # 先检查并构建站点，部署阶段直接使用这里的构建结果。
     verify:
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 20
         outputs:
             # 用上传结果的 ID 指定部署文件，防止取错产物。
@@ -52,6 +52,8 @@ jobs:
                   node-version-file: .node-version
                   cache: npm
 
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Install dependencies
               run: npm ci
 
@@ -130,7 +132,7 @@ jobs:
     deploy:
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == inputs.production-branch
         needs: verify
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 10
         # 使用站点仓库的 Environment 及其审批规则，生产凭据也保存在那里。
         # 调用方使用 secrets: inherit；验证 job 不读取这个 Environment。
@@ -150,6 +152,8 @@ jobs:
                   cache: npm
 
             # 安装部署工具；实际上传使用已验证归档，不依赖此环境重新生成的文件。
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Install deployment dependencies
               run: npm ci
 

@@ -31,7 +31,7 @@ permissions: {}
 jobs:
     build:
         name: Verify and retain npm package
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 20
         permissions:
             contents: read
@@ -84,6 +84,9 @@ jobs:
               with:
                   node-version-file: project/.node-version
                   package-manager-cache: false
+            - name: Install npm
+              if: steps.retained.outputs.artifact-id == ''
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Verify package source
               if: steps.retained.outputs.artifact-id == ''
               working-directory: project
@@ -105,6 +108,9 @@ jobs:
               with:
                   node-version-file: .allurx-build/.node-version
                   package-manager-cache: false
+            - name: Install npm
+              if: steps.retained.outputs.artifact-id == ''
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Install release helpers
               if: steps.retained.outputs.artifact-id == ''
               working-directory: .allurx-build
@@ -115,7 +121,7 @@ jobs:
               working-directory: project
               run: |
                   set -euo pipefail
-                  export PROJECT_VERSION="$(node --input-type=module -e 'import fs from "node:fs"; const packages = JSON.parse(fs.readFileSync(`${process.env.RELEASE_DIR}/pack.json`, "utf8")); if (packages.length !== 1) throw new Error("Expected one package"); console.log(packages[0].version)')"
+                  export PROJECT_VERSION="$(node --input-type=module -e 'import fs from "node:fs"; const packages = Object.values(JSON.parse(fs.readFileSync(`${process.env.RELEASE_DIR}/pack.json`, "utf8"))); if (packages.length !== 1) throw new Error("Expected one package"); console.log(packages[0].version)')"
                   node "$GITHUB_WORKSPACE/.allurx-build/src/release.ts" check-tag
             - name: Record the actual packed identity
               if: steps.retained.outputs.artifact-id == ''
@@ -138,7 +144,7 @@ jobs:
     publish:
         name: Publish retained npm package (${{ inputs.workspace }})
         needs: build
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 15
         environment: npm
         permissions:
@@ -175,6 +181,8 @@ jobs:
                   node-version-file: .allurx-build/.node-version
                   registry-url: https://registry.npmjs.org
                   package-manager-cache: false
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Install release helpers
               working-directory: .allurx-build
               run: npm ci --omit=dev --ignore-scripts --workspaces=false
@@ -223,7 +231,7 @@ jobs:
         name: Create npm GitHub Release (${{ inputs.workspace }})
         needs: publish
         if: ${{ !cancelled() && needs.publish.result == 'success' }}
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 5
         permissions:
             contents: write
@@ -256,6 +264,8 @@ jobs:
               with:
                   node-version-file: .allurx-build/.node-version
                   package-manager-cache: false
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Install release helpers
               working-directory: .allurx-build
               run: npm ci --omit=dev --ignore-scripts --workspaces=false

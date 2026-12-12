@@ -12,7 +12,7 @@
         "format": "prettier . --write",
         "format:check": "prettier . --check",
         "lint": "eslint . --max-warnings 0",
-        "type-check": "tsc -b --noEmit",
+        "type-check": "node ./node_modules/typescript-native-compiler/bin/tsc -b --noEmit",
         "check": "npm run format:check && npm run lint && npm run type-check",
         "build": "vite build",
         "verify": "npm run check && npm run build",
@@ -22,12 +22,13 @@
     "devDependencies": {
         "@allurx/js-config": "1.1.1",
         "@types/node": "26.6.11",
-        "eslint": "10.15.0",
+        "eslint": "10.16.0",
         "jiti": "2.7.0",
         "prettier": "3.10.2",
         "typescript": "6.0.3",
-        "vite": "8.3.4",
-        "wrangler": "4.168.0"
+        "typescript-native-compiler": "npm:typescript@7.0.2",
+        "vite": "8.4.2",
+        "wrangler": "4.172.1"
     },
     "prettier": "@allurx/js-config/prettier"
 }

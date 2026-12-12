@@ -44,7 +44,7 @@ permissions: {}
 jobs:
     request:
         name: Validate publication request
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         permissions: {}
         steps:
             - env:
@@ -59,7 +59,7 @@ jobs:
         name: Build and sign release bundle
         needs: request
         if: inputs.recovery-run-id == ''
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 45
         environment: maven-central
         permissions:
@@ -98,6 +98,8 @@ jobs:
               with:
                   node-version-file: .allurx-build/.node-version
                   package-manager-cache: false
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Install release helpers
               working-directory: .allurx-build
               run: npm ci --omit=dev --ignore-scripts --workspaces=false
@@ -186,7 +188,7 @@ jobs:
         name: Publish retained bundle
         needs: [request, build]
         if: ${{ !cancelled() && needs.request.result == 'success' && (needs.build.result == 'success' || (inputs.recovery-run-id != '' && inputs.deployment-id != '')) }}
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 45
         environment: maven-central
         permissions:
@@ -231,6 +233,8 @@ jobs:
               with:
                   node-version-file: .allurx-build/.node-version
                   package-manager-cache: false
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Install release helpers
               working-directory: .allurx-build
               run: npm ci --omit=dev --ignore-scripts --workspaces=false
@@ -300,7 +304,7 @@ jobs:
         name: Create GitHub Release
         needs: publish
         if: ${{ !cancelled() && needs.publish.result == 'success' }}
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 5
         permissions:
             contents: write
@@ -334,6 +338,8 @@ jobs:
               with:
                   node-version-file: .allurx-build/.node-version
                   package-manager-cache: false
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Install release helpers
               working-directory: .allurx-build
               run: npm ci --omit=dev --ignore-scripts --workspaces=false

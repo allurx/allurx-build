@@ -1,6 +1,6 @@
 {
     "name": "allurx-build",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "private": true,
     "type": "module",
     "description": "Shared build configuration, verification and delivery workflows.",
@@ -16,19 +16,20 @@
         "test": "node --test tests/*.test.ts",
         "verify": "npm run build && npm run check && npm test && npm test --workspace @allurx/js-config",
         "versions": "node src/versions.ts",
-        "type-check": "tsc -b --noEmit",
+        "type-check": "node ./node_modules/typescript-native-compiler/bin/tsc -b --noEmit",
         "lint": "eslint . --max-warnings 0",
         "format:check": "prettier . --check",
         "format": "prettier . --write"
     },
     "dependencies": {
-        "fflate": "0.8.3"
+        "fflate": "0.8.4"
     },
     "devDependencies": {
         "@types/node": "26.6.11",
         "typescript": "6.0.3",
+        "typescript-native-compiler": "npm:typescript@7.0.2",
         "@allurx/js-config": "file:./js-config",
-        "eslint": "10.15.0",
+        "eslint": "10.16.0",
         "prettier": "3.10.2",
         "jiti": "2.7.0"
     },
