@@ -55,12 +55,12 @@ export default defineConfig(globalIgnores(["dist/"]), base, {
 
 ```json
 {
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@allurx/tsc": "npm:typescript@7.0.2",
     "typescript": "npm:@typescript/typescript6@6.0.2"
 }
 ```
 
-此时项目脚本仍调用 `tsc`，由 TypeScript 7 执行类型检查；兼容包提供 `tsc6` 和 TypeScript 6 API，避免两个版本争用 `tsc`。升级时核对实际锁文件，并运行项目完整验证。
+这里的 `@allurx/tsc` 是 TypeScript 官方包的本地别名，避开 typescript-eslint 为其他版本保留的可选 peer `@typescript/native`。此时项目脚本仍调用 `tsc`，由 TypeScript 7 执行类型检查；兼容包提供 `tsc6` 和 TypeScript 6 API，避免两个版本争用 `tsc`。升级时核对实际锁文件，并运行项目完整验证。
 
 ## Prettier 与 Vite
 

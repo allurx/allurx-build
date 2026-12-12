@@ -40,7 +40,7 @@ jobs:
         name: Create the verified component tag
         needs: verify
         if: ${{ !cancelled() && (needs.verify.result == 'success' || inputs.recovery-run-id != '') }}
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 30
         permissions:
             contents: write
@@ -59,6 +59,8 @@ jobs:
               with:
                   node-version-file: .node-version
                   package-manager-cache: false
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
               with:
                   distribution: temurin
@@ -137,7 +139,7 @@ jobs:
         name: Create workflows GitHub Release
         needs: prepare
         if: ${{ !cancelled() && needs.prepare.result == 'success' && inputs.component == 'workflows' }}
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         permissions:
             contents: write
             actions: read

@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
@@ -75,7 +75,10 @@ await test("the published package works outside the workspace", { timeout: 480_0
     const temporary = mkdtempSync(join(tmpdir(), "allurx-js-config-"));
     try {
         write(root, "dist/stale-fixture.js", "export const stale = true;\n");
-        const packed = JSON.parse(npm(root, ["pack", "--json", "--pack-destination", temporary])) as PackedPackage[];
+        const metadata = JSON.parse(npm(root, ["pack", "--json", "--pack-destination", temporary])) as
+            Record<string, PackedPackage> | PackedPackage[];
+        const packed = Object.values(metadata);
+        assert.equal(packed.length, 1);
         const archive = packed[0];
         assert.ok(archive);
         const paths = new Set(archive.files.map((file) => file.path));
@@ -185,7 +188,7 @@ for (const [environment, source, rule] of cases) {
         await context.test("TypeScript 7 commands coexist with the TypeScript 6 API alias", () => {
             const directory = join(temporary, "native-typescript-consumer");
             install(directory, tarball, ["eslint", "typescript", "@types/node", "jiti"], {
-                "@typescript/native": "npm:typescript@7.0.2",
+                "@allurx/tsc": "npm:typescript@7.0.2",
                 typescript: "npm:@typescript/typescript6@6.0.2",
             });
 
@@ -242,7 +245,9 @@ assert.ok(result?.messages.some((message) => message.ruleId === "@typescript-esl
 
         await context.test("browser builds load the optional Prettier and Vite integrations", () => {
             const directory = join(temporary, "web-consumer");
-            install(directory, tarball, ["eslint", "typescript", "@types/node", "prettier", "vite"]);
+            install(directory, tarball, ["eslint", "typescript", "@types/node", "prettier", "vite"], {
+                typescript: "6.0.3",
+            });
             write(
                 directory,
                 "index.html",
@@ -319,10 +324,16 @@ export default mergeConfig(base, { root: "site", plugins: [projectLicense()] });
             assert.equal(missingLicense.status, 1);
             assert.match(missingLicense.stderr, /ENOENT/);
             assert.match(missingLicense.stderr, /allurx:project-license/);
+            // Windows 的临时目录可能使用短路径，Vite 则可能输出展开后的大小写或转义分隔符。
+            function diagnosticPath(value: string) {
+                const path = value.replaceAll(/\\+/g, "/");
+                return process.platform === "win32" ? path.toLowerCase() : path;
+            }
+            const diagnostic = diagnosticPath(missingLicense.stderr);
+            const roots = [directory, realpathSync.native(directory)];
             assert.ok(
+                roots.some((root) => diagnostic.includes(diagnosticPath(join(root, "site", "LICENSE.txt")))),
                 missingLicense.stderr
-                    .replaceAll("\\", "/")
-                    .includes(`${directory.replaceAll("\\", "/")}/site/LICENSE.txt`)
             );
 
             run(directory, [
@@ -361,6 +372,7 @@ export default mergeConfig(base, { root: "site", plugins: [projectLicense()] });
                 consumer.devDependencies[manifest.name] = `file:${tarball.replaceAll("\\", "/")}`;
                 write(directory, "package.json", `${JSON.stringify(consumer, null, 4)}\n`);
                 npm(directory, ["install", "--ignore-scripts", "--no-audit", "--no-fund"]);
+                assert.match(npm(directory, ["exec", "--", "tsc", "--version"]), /^Version 7\./);
                 npm(directory, ["run", "verify"]);
 
                 if (template === "node-tool") {

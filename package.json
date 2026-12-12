@@ -1,6 +1,6 @@
 {
     "name": "allurx-build",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "private": true,
     "type": "module",
     "description": "Shared build configuration, verification and delivery workflows.",
@@ -22,13 +22,14 @@
         "format": "prettier . --write"
     },
     "dependencies": {
-        "fflate": "0.8.3"
+        "fflate": "0.8.4"
     },
     "devDependencies": {
         "@types/node": "26.6.11",
-        "typescript": "6.0.3",
+        "typescript": "npm:@typescript/typescript6@6.0.2",
+        "@allurx/tsc": "npm:typescript@7.0.2",
         "@allurx/js-config": "file:./js-config",
-        "eslint": "10.15.0",
+        "eslint": "10.16.0",
         "prettier": "3.10.2",
         "jiti": "2.7.0"
     },

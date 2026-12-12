@@ -19,7 +19,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                os: [ubuntu-24.04, windows-2025]
+                os: [ubuntu-26.04, windows-2025]
         runs-on: ${{ matrix.os }}
         timeout-minutes: 20
         steps:
@@ -30,6 +30,8 @@ jobs:
               with:
                   node-version-file: .node-version
                   cache: npm
+            - name: Install npm
+              run: npm install --global npm@12.2.3 --ignore-scripts --no-audit --registry=https://registry.npmjs.org
             - name: Prepare native GnuPG on Windows
               timeout-minutes: 8
               if: runner.os == 'Windows'
@@ -54,14 +56,14 @@ jobs:
             - run: npm run verify
             - name: Validate dependency update policy
               if: runner.os == 'Linux'
-              run: npm exec --yes --package renovate@44.164.10 -- renovate-config-validator --strict default.json
+              run: npm exec --yes --package renovate@45.23.2 -- renovate-config-validator --strict default.json
     maven:
         uses: ./.github/workflows/maven-ci.yml
         with:
             working-directory: maven-parent
     java-consumers:
         name: Java template verification
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         timeout-minutes: 20
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +81,7 @@ jobs:
         name: CI required
         needs: [node, maven, java-consumers]
         if: always()
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         steps:
             - env:
                   NODE_RESULT: ${{ needs.node.result }}

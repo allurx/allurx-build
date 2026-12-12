@@ -22,12 +22,13 @@
     "devDependencies": {
         "@allurx/js-config": "1.1.1",
         "@types/node": "26.6.11",
-        "eslint": "10.15.0",
+        "eslint": "10.16.0",
         "jiti": "2.7.0",
         "prettier": "3.10.2",
-        "typescript": "6.0.3",
-        "vite": "8.3.4",
-        "wrangler": "4.168.0"
+        "typescript": "npm:@typescript/typescript6@6.0.2",
+        "@allurx/tsc": "npm:typescript@7.0.2",
+        "vite": "8.4.2",
+        "wrangler": "4.172.1"
     },
     "prettier": "@allurx/js-config/prettier"
 }

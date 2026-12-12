@@ -128,14 +128,20 @@ async function npmIntegrity(directory: string, filename: string): Promise<string
  * 记录 npm 完成 prepack 后实际生成的 tarball，并核对其元数据。
  */
 async function inspectNpm(directory: string): Promise<void> {
-    const packages: unknown = JSON.parse(await readFile(join(directory, "pack.json"), "utf8"));
-    assert(Array.isArray(packages) && packages.length === 1, "Expected exactly one packed npm package");
+    const metadata: unknown = JSON.parse(await readFile(join(directory, "pack.json"), "utf8"));
+    // npm 11 输出数组，npm 12 按包名索引。两者都只接受单个制品。
+    assert(metadata !== null && typeof metadata === "object", "Expected npm pack metadata");
+    const packages: unknown[] = Object.values(metadata);
+    assert(packages.length === 1, "Expected exactly one packed npm package");
     const value: unknown = packages[0];
     assert(
         value !== null && typeof value === "object" && !Array.isArray(value),
         "Expected npm pack metadata to be an object"
     );
     const packed = value as Record<string, unknown>;
+    if (!Array.isArray(metadata)) {
+        assert(Object.keys(metadata)[0] === packed["name"], "Packed npm package name does not match its key");
+    }
     const filename = npmFilename(packed["filename"]);
     const version = releaseVersion(env("RELEASE_TAG"), env("TAG_PREFIX", "v"));
     assert(
