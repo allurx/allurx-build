@@ -2,6 +2,8 @@
 
 普通 [maven-ci.yml](../.github/workflows/maven-ci.yml) 运行项目自己的 `clean verify`，不要求 `release` profile 或 `io.allurx:maven-parent`。它可用于 Java 库、Spring Boot 应用及其他 Maven 工程；可通过 `working-directory` 和 `java-version` 指定工程目录与 JDK。
 
+验证和发布都会查询 Temurin 的发行元数据，选择满足 `java-version` 的最新稳定构建。指定主版本时，补丁版本可随新发行变化。需要复现某次构建时，从对应作业的 `setup-java` 日志确认实际 JDK 版本。
+
 以下要求只适用于 [maven-central-publish.yml](../.github/workflows/maven-central-publish.yml) 的正式发布。
 
 ## 发布配置
