@@ -51,8 +51,21 @@ await test("compare the actual pin independently of comments and detect each int
     );
 });
 
-await test("separate nested workspace lock resolution, compatibility and new templates", () => {
-    const pkg = { engines: { node: ">=24" }, devDependencies: { "@types/node": "26.1.0" } };
+await test("report a stale Node floor even if the shared package still declares it", () => {
+    const result = inspect(
+        sample({
+            ".node-version": "26.0.0",
+            "package.json": '{"engines":{"node":">=24"}}',
+        }),
+        base
+    );
+    const node = result.rows.find((r) => r.component === "engines.node");
+    assert.equal(node?.state, "drift");
+    assert.equal(node.target, ">=26");
+});
+
+await test("separate nested workspace lock resolution, the current Node floor and new templates", () => {
+    const pkg = { engines: { node: ">=26" }, devDependencies: { "@types/node": "26.1.0" } };
     const result = inspect(
         sample({
             ".node-version": "26.0.0",
@@ -73,7 +86,7 @@ await test("separate nested workspace lock resolution, compatibility and new tem
         true
     );
     assert.ok(result.rows.some((r) => r.component === "inherited node" && r.state === "match"));
-    assert.ok(result.rows.some((r) => r.state === "exception" && r.actual === ">=24"));
+    assert.ok(result.rows.some((r) => r.state === "match" && r.actual === ">=26"));
     assert.deepEqual(
         result.rows.filter((r) => r.state === "drift").map((r) => r.actual),
         ["24.0.0", "24.1.0"]

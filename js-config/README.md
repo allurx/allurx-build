@@ -4,10 +4,10 @@ JavaScript 和 TypeScript 工程共用的 ESLint、Prettier、TypeScript 与 Vit
 
 ## 安装与选择配置
 
-需要 Node.js 24 或更新版本。以下示例采用 Node.js 24，安装配置包、兼容的检查工具及 TypeScript 配置加载器，并保存实际解析到的精确版本。使用其他 Node.js 版本时，选择对应的 `@types/node`；升级前核对 [package.json](package.json) 的 peer 声明：
+从 2.0.0 起需要 Node.js 26 或更新版本。从 1.x 升级时，先更新本地和 CI 的 Node.js，再按 [package.json](package.json) 的 peer 声明安装工具。以下示例使用 Node.js 26，保存实际解析到的精确版本。
 
 ```sh
-npm install --save-dev --save-exact @allurx/js-config "eslint@^10.12.0" "typescript@~6.0.3" "jiti@^2.7.0" "@types/node@24"
+npm install --save-dev --save-exact @allurx/js-config "eslint@^10.12.0" "typescript@~6.0.3" "jiti@^2.7.0" "@types/node@26"
 ```
 
 | 入口                                 | 用途                                                     | 按需安装的工具                          |

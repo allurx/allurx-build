@@ -46,11 +46,10 @@ export function targets(root: Snapshot, refs: Awaited<ReturnType<typeof tags>>) 
             .at(0);
     }
     const workflow = latest("workflows-v");
-    const minimum = version(parse(root.files.get("js-config/package.json") ?? "{}").engines?.node);
     return {
         node,
         types,
-        minimum,
+        minimum: ">=" + node.slice(0, node.indexOf(".")),
         workflow: workflow?.commit.sha ?? null,
         preset: workflow?.name ?? null,
         config: latest("js-config-v")?.name.slice("js-config-v".length) ?? null,
@@ -114,13 +113,12 @@ export function inspect(snapshot: Snapshot, base: Baseline, shared = false) {
                 if (runtime && posix.dirname(runtime) !== dir)
                     check(path, "inherited node", version(files.get(runtime)?.trim()), base.node);
                 if (engine !== undefined) {
-                    const contract = engine === base.minimum && !!base.minimum;
-                    const target = contract
-                        ? base.minimum
-                        : typeof engine === "string" && engine.includes(" <")
-                          ? ">=" + base.node + " <" + String(Number(base.node.split(".")[0]) + 1)
-                          : base.node;
-                    check(path, "engines.node", version(engine), target, contract);
+                    // 工具的最低主版本和工程的精确运行版本都跟随同一条 LTS 基线。
+                    let target = base.node;
+                    if (typeof engine === "string" && /^>=\d+$/.test(engine)) target = base.minimum;
+                    else if (typeof engine === "string" && engine.includes(" <"))
+                        target = ">=" + base.node + " <" + String(Number(base.node.split(".")[0]) + 1);
+                    check(path, "engines.node", version(engine), target);
                 } else if (runtime === posix.join(dir, ".node-version")) check(path, "engines.node", null, base.node);
 
                 if (engine && lock) check(lock, path + " engines.node", version(entry?.engines?.node), version(engine));
