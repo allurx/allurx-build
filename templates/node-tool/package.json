@@ -5,7 +5,7 @@
     "type": "module",
     "license": "Apache-2.0",
     "engines": {
-        "node": ">=24.21.0 <25"
+        "node": ">=26.15.0 <27"
     },
     "scripts": {
         "start": "node src/main.ts",
@@ -19,7 +19,7 @@
     },
     "devDependencies": {
         "@allurx/js-config": "1.1.1",
-        "@types/node": "24.19.2",
+        "@types/node": "26.6.11",
         "eslint": "10.15.0",
         "jiti": "2.7.0",
         "prettier": "3.10.2",
