@@ -456,6 +456,18 @@ await test("npm recovery rejects changed retained bytes and changed release iden
     }
 });
 
+await test("npm inspect validates npm 12 package keys and rejects ambiguous output", async (t) => {
+    const f = await npmFixture(t);
+    for (const [metadata, status] of [
+        [{ [f.packed.name]: f.packed }, 0],
+        [{ wrong: f.packed }, 1],
+        [{ [f.packed.name]: f.packed, extra: f.packed }, 1],
+    ] as const) {
+        await writeFile(join(f.directory, "pack.json"), JSON.stringify(metadata));
+        assert.equal((await f.invoke("npm-inspect")).status, status);
+    }
+});
+
 await test("npm inspect checks metadata from the actual packed version", async (t) => {
     const f = await npmFixture(t);
     await writeFile(join(f.directory, "pack.json"), JSON.stringify([{ ...f.packed, version: "2.0.0" }]));

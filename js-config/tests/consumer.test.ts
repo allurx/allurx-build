@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
@@ -75,7 +75,10 @@ await test("the published package works outside the workspace", { timeout: 480_0
     const temporary = mkdtempSync(join(tmpdir(), "allurx-js-config-"));
     try {
         write(root, "dist/stale-fixture.js", "export const stale = true;\n");
-        const packed = JSON.parse(npm(root, ["pack", "--json", "--pack-destination", temporary])) as PackedPackage[];
+        const metadata = JSON.parse(npm(root, ["pack", "--json", "--pack-destination", temporary])) as
+            Record<string, PackedPackage> | PackedPackage[];
+        const packed = Object.values(metadata);
+        assert.equal(packed.length, 1);
         const archive = packed[0];
         assert.ok(archive);
         const paths = new Set(archive.files.map((file) => file.path));
@@ -319,10 +322,16 @@ export default mergeConfig(base, { root: "site", plugins: [projectLicense()] });
             assert.equal(missingLicense.status, 1);
             assert.match(missingLicense.stderr, /ENOENT/);
             assert.match(missingLicense.stderr, /allurx:project-license/);
+            // Windows 的临时目录可能使用短路径，Vite 则可能输出展开后的大小写或转义分隔符。
+            function diagnosticPath(value: string) {
+                const path = value.replaceAll(/\\+/g, "/");
+                return process.platform === "win32" ? path.toLowerCase() : path;
+            }
+            const diagnostic = diagnosticPath(missingLicense.stderr);
+            const roots = [directory, realpathSync.native(directory)];
             assert.ok(
+                roots.some((root) => diagnostic.includes(diagnosticPath(join(root, "site", "LICENSE.txt")))),
                 missingLicense.stderr
-                    .replaceAll("\\", "/")
-                    .includes(`${directory.replaceAll("\\", "/")}/site/LICENSE.txt`)
             );
 
             run(directory, [
