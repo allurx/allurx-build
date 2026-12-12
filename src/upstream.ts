@@ -87,18 +87,45 @@ interface Entry {
     path: string;
     component: string;
     actual: string | null;
+    installedAs?: string;
+    renovateIgnorePath?: string;
 }
 interface Release {
     target: string;
     source: string;
     reviewAfter?: string;
+    eligibleTarget?: string;
+}
+
+// 仅标明根配置中可直接核对的目录规则。文章附件等排除项仍参与检查。
+function ignoredDirectories(files: Map<string, string>): string[] {
+    const text = files.get(".github/renovate.json") ?? files.get("renovate.json");
+    if (!text) return [];
+    try {
+        const config = JSON.parse(text) as { ignorePaths?: unknown };
+        if (Array.isArray(config.ignorePaths))
+            return config.ignorePaths.filter(
+                (p): p is string => typeof p === "string" && /^(?:[\w-][\w.-]*\/)+\*\*$/.test(p)
+            );
+    } catch {
+        // 配置解析错误由基线检查报告，不能据此标记任何目录。
+    }
+    return [];
 }
 
 export function inventory({ files }: Snapshot) {
     const entries: Entry[] = [];
+    const ignored = ignoredDirectories(files);
     for (const [path, text] of files) {
-        function add(component: string, value?: string) {
-            entries.push({ path, component, actual: value && stable.test(value) ? value : null });
+        const renovateIgnorePath = ignored.find((pattern) => path.startsWith(pattern.slice(0, -2)));
+        function add(component: string, value?: string, installedAs?: string) {
+            const known =
+                value && (stable.test(value) || (path.endsWith("pom.xml") && /^\d+(?:\.\d+)+\.RELEASE$/.test(value)));
+            const entry: Entry = { path, component, actual: known ? value : null };
+            if (installedAs && installedAs !== component && /^[@\w./-]+$/.test(installedAs))
+                entry.installedAs = installedAs;
+            if (renovateIgnorePath) entry.renovateIgnorePath = renovateIgnorePath;
+            entries.push(entry);
         }
         if (path.endsWith(".node-version")) add("Node.js", text.trim());
         if (path.endsWith("package.json") || path.endsWith("package-lock.json")) {
@@ -111,14 +138,15 @@ export function inventory({ files }: Snapshot) {
                 if (path.endsWith("package-lock.json")) {
                     for (const [key, item] of Object.entries(pkg.packages ?? {})) {
                         if (!key.includes("node_modules/") || item.link) continue;
-                        const name = item.name ?? key.split("node_modules/").at(-1);
-                        if (name && /^[@\w./-]+$/.test(name)) add(name, item.version);
+                        const installedAs = key.split("node_modules/").at(-1);
+                        const name = item.name ?? installedAs;
+                        if (name && /^[@\w./-]+$/.test(name)) add(name, item.version, installedAs);
                     }
                 } else
                     for (const [name, v] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
                         if (!/^[@\w./-]+$/.test(name) || typeof v !== "string" || v.startsWith("file:")) continue;
                         const alias = /^npm:([@\w./-]+)@([\d.]+)$/.exec(v);
-                        add(alias?.[1] ?? name, alias ? alias[2] : v);
+                        add(alias?.[1] ?? name, alias ? alias[2] : v, name);
                     }
             } catch {
                 add("invalid JSON");
@@ -159,13 +187,9 @@ export function latest(versions: string[]) {
     return target;
 }
 
-async function lookup(name: string, allowed: Set<string>): Promise<Release> {
-    if (!allowed.has(name)) throw new Error("Unknown coordinate");
-    async function read(url: string) {
-        const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(30000) });
-        if (!response.ok) throw new Error("Unavailable");
-        return response.text();
-    }
+class RateLimited extends Error {}
+
+async function lookup(name: string, read: (url: string) => Promise<string>, now: number): Promise<Release> {
     if (name === "Node.js") {
         const source = "https://nodejs.org/dist/index.json";
         const rows = JSON.parse(await read(source)) as { version: string; lts: string | false }[];
@@ -213,7 +237,21 @@ async function lookup(name: string, allowed: Set<string>): Promise<Release> {
     };
     const target = latest([pkg["dist-tags"].latest]);
     if (!pkg.versions[target] || pkg.versions[target].deprecated) throw new Error("Unavailable");
-    return { source, target, reviewAfter: new Date(Date.parse(pkg.time[target] ?? "") + 3 * 86400000).toISOString() };
+
+    // 与共享的 npm 三天观察期一致。只在最新版本尚未到期时补查可用的稳定版。
+    const eligibleAt = (v: string) => Date.parse(pkg.time[v] ?? "") + 3 * 86400000;
+    const release: Release = { source, target, reviewAfter: new Date(eligibleAt(target)).toISOString() };
+    if (eligibleAt(target) > now) {
+        const candidates = Object.keys(pkg.versions).filter(
+            (v) =>
+                /^\d+\.\d+\.\d+$/.test(v) &&
+                v.localeCompare(target, "en", { numeric: true }) < 0 &&
+                !pkg.versions[v]?.deprecated &&
+                eligibleAt(v) <= now
+        );
+        if (candidates.length) release.eligibleTarget = latest(candidates);
+    }
+    return release;
 }
 
 export async function upstream(snapshots: Snapshot[], publicNpm: string[] = []) {
@@ -223,7 +261,25 @@ export async function upstream(snapshots: Snapshot[], publicNpm: string[] = []) 
             throw new Error("Invalid public npm name");
         allowed.add(name);
     }
-    const checkedAt = new Date().toISOString();
+    const now = Date.now();
+    const checkedAt = new Date(now).toISOString();
+
+    // 遇到 429 后，本轮不再向同一主机发新请求。其他上游仍可独立核对。
+    const limitedHosts = new Set<string>();
+    const limited = new Set<string>();
+    async function read(url: string) {
+        const host = new URL(url).hostname;
+        if (limitedHosts.has(host)) throw new RateLimited();
+        const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(30000) });
+        if (response.status === 429) {
+            limitedHosts.add(host);
+            await response.body?.cancel();
+            throw new RateLimited();
+        }
+        if (!response.ok) throw new Error("Unavailable");
+        return response.text();
+    }
+
     const data = snapshots.map((s) => ({ source: s.source, entries: inventory(s) }));
     const base = new Map<string, Set<string>>();
     for (const row of data[0]?.entries ?? []) {
@@ -240,9 +296,9 @@ export async function upstream(snapshots: Snapshot[], publicNpm: string[] = []) 
                 const key = names.pop();
                 if (!key) break;
                 try {
-                    releases.set(key, await lookup(key, allowed));
-                } catch {
-                    continue;
+                    releases.set(key, await lookup(key, read, now));
+                } catch (error) {
+                    if (error instanceof RateLimited) limited.add(key);
                 }
             }
         })
@@ -252,17 +308,19 @@ export async function upstream(snapshots: Snapshot[], publicNpm: string[] = []) 
             const r = releases.get(e.component);
             const reason = !allowed.has(e.component)
                 ? "outside public catalog"
-                : !r
-                  ? "source unavailable"
-                  : !e.actual
-                    ? "unresolved declaration"
-                    : e.actual === r.target
-                      ? "match"
-                      : r.reviewAfter && r.reviewAfter > checkedAt
-                        ? "minimum release age"
-                        : e.component === "JDK" && e.actual === r.target.split(".")[0]
-                          ? "verify installed patch"
-                          : "review";
+                : limited.has(e.component)
+                  ? "source rate limited"
+                  : !r
+                    ? "source unavailable"
+                    : !e.actual
+                      ? "unresolved declaration"
+                      : e.actual === r.target
+                        ? "match"
+                        : r.reviewAfter && r.reviewAfter > checkedAt
+                          ? "minimum release age"
+                          : e.component === "JDK" && e.actual === r.target.split(".")[0]
+                            ? "verify installed patch"
+                            : "review";
             return {
                 ...e,
                 repository: s.source,

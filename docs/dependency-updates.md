@@ -69,4 +69,8 @@ Renovate 能创建的安全修复 PR 不受常规更新时间表限制，并使�
 
 Node.js 和 Temurin 使用最新 LTS，Maven Central 排除预发布，npm 核实 latest 标签及废弃状态，按共享策略的三天观察期列出复查时间。检查 runner-images 的 latest 映射和 Actions 正式发行，同时核对版本注释对应的实际提交。工具只解析常见声明；跨 POM 继承、BOM 最终解析、运行时实际 JDK 补丁、依赖告警和各仓策略覆盖仍须另查。锁定传递依赖的上游差异用于定位引入路径，不应直接覆盖框架的兼容范围。
 
+若 npm 最新版仍在观察期内，`reviewAfter` 给出最早复查时间，`eligibleTarget` 给出不高于 latest 且已满三天的最高非废弃稳定版（如有）。采用前仍需核对项目约束。别名依赖通过 `installedAs` 标明安装名称。根 Renovate 配置中形如 `articles/**` 的明确目录规则通过 `renovateIgnorePath` 标明，相关声明仍保留在结果中。
+
+上游返回 HTTP 429 时，检查器停止本轮对该主机的新请求，受影响的坐标标记为 `source rate limited`，保留检查不完整状态。托管 Renovate 的限流与本地检查相互独立。若面板同时出现依赖查询失败和分组更新错误，先核对该次任务日志，在限流解除后复查。不要强制重试整批更新。
+
 共享 CI 显式安装 npm 12。编译和类型检查直接调用 TypeScript 7 的 npm 别名，typescript-eslint 仍通过 TypeScript 6 的 JavaScript API 工作。变更这两条路径时分别运行类型检查、lint 和真实 tarball 消费者测试。
