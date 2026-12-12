@@ -30,6 +30,7 @@ interface FixtureState {
     remoteCommit: string;
     requests: { url: string; method: string; body: unknown }[];
     failAfter: "create" | "upload" | "publish" | null;
+    denyCreation?: boolean;
 }
 
 interface CreateReleaseBody {
@@ -140,6 +141,17 @@ function githubFixture<T extends Parameters<typeof publishGithubRelease>[0]>(evi
             );
         }
         if (method === "POST" && url.pathname === `${root}/releases`) {
+            if (state.denyCreation)
+                return Promise.resolve(
+                    new Response("private diagnostics", {
+                        status: 403,
+                        headers: {
+                            "x-github-request-id": "ABC:123",
+                            "x-ratelimit-remaining": "0",
+                            "set-cookie": "private",
+                        },
+                    })
+                );
             assert.equal(state.release, null, "Never create a second Release for an interrupted draft");
             const payload = body as CreateReleaseBody;
             state.release = {
@@ -233,6 +245,19 @@ await test("create a draft with generated notes, attach verified evidence, then 
     ]);
     assert.equal(f.release().draft, false);
     assert.match(f.release().body, /Generated notes remain intact/);
+});
+
+await test("a denied creation retains request and rate information without leaking the response or retrying", async (t) => {
+    const f = await fixture(t);
+    f.state.denyCreation = true;
+    await assert.rejects(f.finish(), (error: Error) => {
+        assert.match(error.message, /POST \/releases returned HTTP 403/);
+        assert.match(error.message, /x-github-request-id=ABC:123/);
+        assert.match(error.message, /x-ratelimit-remaining=0/);
+        assert.doesNotMatch(error.message, /private|set-cookie/);
+        return true;
+    });
+    assert.equal(f.state.requests.filter((request) => request.method === "POST").length, 1);
 });
 
 await test("a component release identifies its component without changing the tag", async (t) => {

@@ -416,6 +416,26 @@ await test("npm recovery skips publishing an identical existing version and veri
     assert.equal((await f.read("npm-verification.json"))["integrity"], f.packed.integrity);
 });
 
+await test("npm verification waits for delayed visibility and stops without publishing on timeout", async (t) => {
+    const f = await npmFixture(t);
+    const timedOut = await f.invoke("npm-verify", [{ status: 404, advanceMs: 600_000 }, { status: 404 }]);
+    assert.equal(timedOut.status, 1);
+    assert.match(timedOut.stderr, /not yet available/);
+    assert.ok(!existsSync(join(f.directory, "npm-verification.json")));
+
+    const delayed = await f.invoke("npm-verify", [
+        { status: 404, advanceMs: 180_000 },
+        { status: 404, advanceMs: 30_000 },
+        { json: f.published },
+    ]);
+    assert.equal(delayed.status, 0, delayed.stderr);
+    assert.deepEqual(
+        delayed.calls.map((call) => call.method),
+        ["GET", "GET", "GET"]
+    );
+    assert.equal((await f.read("npm-verification.json"))["integrity"], f.packed.integrity);
+});
+
 await test("npm check permits a first publish only for a missing version, not a registry failure or conflict", async (t) => {
     const f = await npmFixture(t);
     const missing = await f.invoke("npm-check", [{ status: 404 }]);

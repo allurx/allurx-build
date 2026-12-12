@@ -106,7 +106,9 @@ Maven 恢复使用原产物，跳过新发布所需的源码 CI、制品重建�
 
 ## npm 失败恢复
 
-在原 Actions run 重新运行失败 job 或全部 job。已有该 workspace 的 tarball 时，工作流复用准确 artifact ID，并核对原文件 integrity；registry 中同版本与原文件一致则继续验证，不一致则停止调查。
+在原 Actions run 重新运行失败 job 或全部 job。已有该 workspace 的 tarball 时，工作流复用准确 artifact ID，并核对原文件 integrity。registry 中同版本与原文件一致则继续验证，不一致则停止调查。
+
+npm 接收制品后，公开查询仍可能暂时返回 404。工作流会退避等待公开核验。重跑时，只有同一 workspace 此前的上传步骤均明确跳过，才允许首次上传。已上传或历史不明确时只查询 registry。核验超时后，先检查 [npm 服务状态](https://status.npmjs.org/)和公开版本，保留原 tarball，在原 run 重跑失败 job。
 
 首次构建或归档失败、尚未保存 tarball 时，只有 GitHub 记录能明确证明此前未进入该 workspace 的发布步骤，工作流才允许重新执行首次构建和打包。这一路径保留原 run、tag 和 commit 身份。
 
@@ -117,6 +119,8 @@ GitHub Release 收尾中断时，在原运行重跑对应 job。流程继续使�
 ## GitHub Release 恢复
 
 Maven 和 npm 的 Release 收尾会先查询已有 Release。只有运行记录能明确排除此前进入创建步骤，才允许首次创建；查询失败或暂时查不到新草稿，都不能证明创建未发生。已经进入创建步骤的重跑只恢复已有对象，不另建 Release。
+
+遇到 HTTP 403 或 429 时，按照 [GitHub REST API 排查指南](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api)核对请求编号、限流响应头和 job 的实际权限。限流时先等待恢复。无法确认原因时保留请求编号供排查，不自动重发创建请求。
 
 日志中的 `GitHub Release ID` 标识实际使用的对象。列表暂时未返回该对象时，可等待后重跑原 job；需要按已知 ID 恢复时，下载原运行的完整发布产物，使用对应版本的发布工具执行：
 

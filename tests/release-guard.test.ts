@@ -16,6 +16,13 @@ const wrapper = fileURLToPath(new URL("./fixtures/upload-history.sh", import.met
 const guard = new URL("../scripts/assert-upload-not-started.sh", import.meta.url);
 const mavenJob = "Create GitHub Release";
 const npmJob = "Create npm GitHub Release (js-config)";
+const npmPublish = "Publish retained npm package (js-config)";
+const uploadStep = "Publish using npm trusted publishing";
+const skippedNpmRelease = {
+    name: "js-config / Create npm GitHub Release (${{ inputs.workspace }})",
+    conclusion: "skipped",
+    steps: [],
+};
 const workflowsJob = "Create workflows GitHub Release";
 const priorJob = (name: string, step = "skipped", stepName = "Publish release notes and verification") => ({
     name: `component / ${name}`,
@@ -24,7 +31,7 @@ const priorJob = (name: string, step = "skipped", stepName = "Publish release no
 });
 
 await test(
-    "Release workflow gates permit creation only when previous publication steps were skipped",
+    "workflow gates permit uploads and Release creation only when previous attempts skipped them",
     { skip: bash ? false : "Set ALLURX_TEST_BASH and provide jq for a local Bash integration run" },
     async (t) => {
         assert.ok(bash);
@@ -38,15 +45,74 @@ await test(
                 "utf8"
             );
             // 执行工作流中的原始门禁，避免测试另写的等价条件与实际发布流程分叉。
-            const step =
-                /- name: Check whether this run may create a Release\r?\n[\s\S]*?run: \|\r?\n((?: {18}[^\r\n]*(?:\r?\n|$)|\r?\n)+)/.exec(
-                    workflow
-                )?.[1];
-            assert.ok(step, `Missing ${kind} Release creation gate`);
-            scripts[kind] = step.replace(/^ {18}/gm, "").replaceAll("\r\n", "\n");
+            for (const match of workflow.matchAll(
+                /- name: Check whether this run may (create a Release|publish to npm)\r?\n[\s\S]*?run: \|\r?\n((?: {18}[^\r\n]*(?:\r?\n|$)|\r?\n)+)/g
+            )) {
+                assert.ok(match[2]);
+                scripts[match[1] === "publish to npm" ? "upload" : kind] = match[2]
+                    .replace(/^ {18}/gm, "")
+                    .replaceAll("\r\n", "\n");
+            }
+            if (kind === "npm")
+                assert.match(
+                    workflow,
+                    /Publish using npm trusted publishing\s+if: steps\.upload\.outputs\.allowed == 'true'/
+                );
         }
         const scenarios = [
             { name: "first npm attempt", kind: "npm", allow: true },
+            { name: "initial npm upload for an unpublished version", kind: "upload", allow: true },
+            {
+                name: "a registry 404 cannot repeat a completed npm upload",
+                kind: "upload",
+                attempt: 2,
+                histories: { "42-1": [priorJob(npmPublish, "success", uploadStep)] },
+                allow: false,
+            },
+            {
+                name: "a retry may upload only the workspace whose upload was skipped",
+                kind: "upload",
+                attempt: 2,
+                histories: {
+                    "42-1": [
+                        priorJob("Publish retained npm package (other)", "success", uploadStep),
+                        priorJob(npmPublish, "skipped", uploadStep),
+                    ],
+                },
+                allow: true,
+            },
+            {
+                name: "a later skip does not undo an uncertain npm upload",
+                kind: "upload",
+                attempt: 3,
+                histories: {
+                    "42-1": [priorJob(npmPublish, "failure", uploadStep)],
+                    "42-2": [priorJob(npmPublish, "skipped", uploadStep)],
+                },
+                allow: false,
+            },
+            { name: "missing history permits only registry verification", kind: "upload", attempt: 2, allow: false },
+            {
+                name: "GitHub left the workspace expression unexpanded on the skipped npm Release job",
+                kind: "npm",
+                attempt: 2,
+                histories: { "42-1": [skippedNpmRelease] },
+                allow: true,
+            },
+            {
+                name: "an unresolved workspace is ambiguous alongside another workspace",
+                kind: "npm",
+                attempt: 2,
+                histories: { "42-1": [skippedNpmRelease, priorJob("Create npm GitHub Release (other)")] },
+                allow: false,
+            },
+            {
+                name: "an unevaluated job name alone does not prove the Release was skipped",
+                kind: "npm",
+                attempt: 2,
+                histories: { "42-1": [{ ...skippedNpmRelease, conclusion: "cancelled" }] },
+                allow: false,
+            },
             { name: "first workflows attempt", kind: "workflows", allow: true },
             {
                 name: "workflows step was skipped",
@@ -161,7 +227,10 @@ await test(
                         GITHUB_RUN_ID: "42",
                         GITHUB_RUN_ATTEMPT: String(scenario.attempt ?? 1),
                         GITHUB_ENV: "environment",
+                        GITHUB_OUTPUT: "environment",
+                        PUBLISH_JOB_NAME: npmPublish,
                         RELEASE_TAG: "component-v1.0.0",
+                        PACKAGE_DIRECTORY: "js-config",
                         RELEASE_JOB:
                             scenario.kind === "npm" ? npmJob : scenario.kind === "workflows" ? workflowsJob : mavenJob,
                         SOURCE_RUN: scenario.sourceRun ?? "",
@@ -169,12 +238,15 @@ await test(
                 });
                 assert.ifError(result.error);
                 assert.equal(result.status, 0, result.stderr);
-                assert.equal(
-                    (await readFile(join(directory, "environment"), "utf8")).trim(),
-                    `GITHUB_RELEASE_ALLOW_CREATE=${scenario.allow}`
-                );
+                const output = (await readFile(join(directory, "environment"), "utf8")).trim();
+                const upload = scenario.kind === "upload";
+                if (upload) assert.equal(output, scenario.allow ? "allowed=true" : "");
+                else assert.equal(output, `GITHUB_RELEASE_ALLOW_CREATE=${scenario.allow}`);
                 if (!scenario.allow) {
-                    assert.match(result.stdout, /only an existing Release may be recovered/);
+                    assert.match(
+                        result.stdout,
+                        upload ? /Only registry verification/ : /only an existing Release may be recovered/
+                    );
                     assert.ok(result.stderr, "Preserve the original history check failure");
                 }
                 if (scenario.sourceAttempt)

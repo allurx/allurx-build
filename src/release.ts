@@ -183,7 +183,9 @@ async function retainedNpm(directory: string): Promise<NpmManifest> {
 async function checkNpm(directory: string, waitForPublication: boolean): Promise<void> {
     const manifest = await retainedNpm(directory);
     await output("filename", manifest.filename);
-    const deadline = Date.now() + 120_000;
+    // npm 接收制品后可能数分钟才公开元数据。为发布 job 的归档留出时间并逐步减少查询。
+    const deadline = Date.now() + 8 * 60_000;
+    let interval = 5_000;
     for (;;) {
         const response = await fetch(
             `https://registry.npmjs.org/${encodeURIComponent(manifest.name)}/${manifest.version}`,
@@ -196,11 +198,13 @@ async function checkNpm(directory: string, waitForPublication: boolean): Promise
         }
         if (waitForPublication && (response.status === 404 || response.status >= 500)) {
             await response.body?.cancel();
+            const remaining = deadline - Date.now();
             assert(
-                Date.now() < deadline,
-                "Published npm package is not yet available; retry verification with the retained artifact"
+                remaining > 0,
+                `Published npm package is not yet available (HTTP ${response.status}); retry verification with the retained artifact`
             );
-            await delay(5_000);
+            await delay(Math.min(interval, remaining));
+            interval = Math.min(interval * 2, 30_000);
             continue;
         }
         assert(response.ok, `npm registry returned HTTP ${response.status}`);

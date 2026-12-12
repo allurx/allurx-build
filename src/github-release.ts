@@ -107,10 +107,19 @@ export async function publishGithubRelease(evidence: ReleaseEvidence, fetcher = 
         }
         const base = upload ? `https://uploads.github.com/repos/${repository}` : root;
         const response = await fetcher(base + path, options);
-        assert(
-            response.ok,
-            `GitHub ${method} ${path} returned HTTP ${response.status}; retain the existing Release and retry after checking its state`
-        );
+        if (!response.ok) {
+            // 403 也可能是限流。保留查询线索，不记录完整响应或重试有副作用的请求。
+            const diagnostics = ["x-github-request-id", "x-ratelimit-remaining", "x-ratelimit-reset", "retry-after"]
+                .filter((name) => response.headers.has(name))
+                .map((name) => `${name}=${response.headers.get(name)}`);
+            throw new Error(
+                [
+                    `GitHub ${method} ${path} returned HTTP ${response.status}`,
+                    ...diagnostics,
+                    "Check Release state before recovery",
+                ].join(". ")
+            );
+        }
         return response.json();
     }
 

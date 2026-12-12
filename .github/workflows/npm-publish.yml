@@ -204,8 +204,23 @@ jobs:
               env:
                   EXPECTED_COMMIT: ${{ steps.identity.outputs.commit }}
               run: node .allurx-build/src/release.ts npm-check
-            - name: Publish using npm trusted publishing
+            # registry 暂时返回 404 不代表上次没有上传。无法排除已上传时，只核验已保存的制品。
+            - name: Check whether this run may publish to npm
               if: steps.registry.outputs.published == 'false'
+              id: upload
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PUBLISH_JOB_NAME: Publish retained npm package (${{ inputs.workspace }})
+              run: |
+                  set -euo pipefail
+                  if bash .allurx-build/scripts/assert-upload-not-started.sh \
+                    "$PUBLISH_JOB_NAME" 'Publish using npm trusted publishing' project; then
+                    echo 'allowed=true' >> "$GITHUB_OUTPUT"
+                  else
+                    echo '::warning::The package may already have been uploaded. Only registry verification will run.'
+                  fi
+            - name: Publish using npm trusted publishing
+              if: steps.upload.outputs.allowed == 'true'
               working-directory: project
               env:
                   PACKAGE_TARBALL: ${{ steps.registry.outputs.filename }}
