@@ -2,6 +2,27 @@
 
 Renovate 负责发现版本更新、创建 PR，并在项目检查通过后合并符合策略的更新；共同策略由根 [default.json](../default.json) 维护。项目的验证、分支保护和发布流程仍由项目自己负责。
 
+## 跨仓库版本核对
+
+在可信的 allurx-build 检出根目录，用 `.node-version` 指定的 Node.js 和随附的 npm 运行。先核对本地提交和工作区差异。命令使用原生 TypeScript，无需安装扫描对象的依赖。
+
+```shell
+npm run versions -- --owner allurx
+npm run versions -- --repo ../app --repo ../other
+npm run --silent versions -- --owner allurx --only aura --repo ../aura --json
+```
+
+不传参数时只检查当前共享工程。可组合账号扫描与本地目录，两份结果各自保留。指定 `--only` 时仅请求该账号下列出的远端仓库，多个名称分别传入。默认分支、常用开发或发布分支（dev、develop、development、main、master）及根 Renovate 配置中的字面目标分支分别核对，其他长期分支可用 `--branch` 追加。每个分支按提交 SHA 读取，工作区按当前文件读取。只授权单一分支时应单独核对其检出目录。
+
+- 基线来自根 `.node-version`、`package.json` 中的 `@types/node` 及 JS Config 的运行下限。组件按 GitHub 正式版本 tag 分组取最高稳定版本，工作流和 Action 比较 tag 对应的真实 commit SHA。正式升级前核对 Release、制品与兼容声明。开发环境可以先升级，固定在旧提交的发布辅助工具继续使用该提交的运行环境。
+- 远端账号扫描默认只覆盖公开结果。若已有最小只读权限的 `GH_TOKEN`，账号发现还会合并该令牌有权访问的仓库并按 owner 筛选。不要把令牌写在命令里。公开配置按固定提交从原始文件服务读取，令牌只发给 GitHub API。仅查本地目录也会查询共享库的正式 tag。网络或限流导致基线缺失时保留可读结果。
+- 按工作流或 Action 的 `uses`、Renovate 的 `extends`、JS Config 直接依赖和 Maven 父 POM 的并集识别接入。递归查找嵌套工程和模板，比较最近的版本文件、engines、清单及 npm 锁文件工作区声明和实际解析版本。模板独立生成锁文件。相同技术栈本身不代表接入。
+- JSON 中 `base` 是基线，`coverage` 是可见范围，`results` 按来源列出接入依据、路径、实际值和目标值。先看全局及各来源的 `gaps` 和 `unknown`，再核对 `drift`。审查 `exception` 时确认工作区链接、共享库本地预设和对外兼容下限仍有依据。`unconnected` 不自动进入升级范围。退出码 0 表示所查范围内未发现偏差，1 表示存在偏差，2 表示参数错误、检查不完整或结果未知。
+- 工具只读普通配置文件，不执行被查工程的脚本。忽略 .git、依赖目录和常见生成目录，跳过链接。每类列表最多 5 页，每页 100 条，每次最多 100 个远端仓库、每仓 10 个分支，每份快照最多 250 个配置文件，每文件 2 MiB。本地最多遍历 50,000 个条目、32 层目录。受限、超限、未读和截断须单列复查。
+- 只识别常规单行 YAML 引用、JSON 配置、直接版本和显式 Maven 父坐标。动态表达式、JSONC、YAML 别名、复杂继承及非 npm 锁文件需人工核对。只读报告不证明私库全覆盖，也不代替安装、PR 检查或部署结果。
+
+升级前后使用相同范围对照。结合 Dependency Dashboard 核实等待调度、限流、失败和已有 PR，再按各仓约定验证、合并和核对生产产物。可使用 [allurx-upgrade](https://github.com/allurx/agent-skills/tree/main/skills/allurx-upgrade) 协调这一过程。
+
 ## 接入
 
 1. 为目标仓库安装并授权 Renovate GitHub App，完成 onboarding。
