@@ -1,6 +1,6 @@
 # Spring Boot 服务模板
 
-使用 JDK 25 和 Maven 3.9.x。复制本目录后，设置自己的 Maven 坐标和 Java 包名，再添加实际服务功能。
+使用 JDK 25 和 Maven 3.10.3。复制本目录后，设置自己的 Maven 坐标和 Java 包名，再添加实际服务功能。
 
 ```sh
 mvn -B -ntp clean verify

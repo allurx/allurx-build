@@ -24,7 +24,7 @@ jobs:
     site:
         # 共享流程固定完整 commit SHA；配置包和工具版本由 package-lock.json 固定。
         # 配置分支保护时，检查名称为 site / verify。
-        uses: allurx/allurx-build/.github/workflows/cloudflare-static-site.yml@e8af419cc31780e403856e40f099c03207cf6af2 # workflows-v2.2.0
+        uses: allurx/allurx-build/.github/workflows/cloudflare-static-site.yml@4e386b3c7e735b26c70f3e5044647d80a3ea1faf # workflows-v2.3.1
         secrets: inherit
         with:
             # npm run verify 的输出目录，其中的文件会公开发布。

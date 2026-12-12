@@ -1,6 +1,6 @@
 # Java 库模板
 
-使用 JDK 25 和 Maven 3.9.x。复制本目录时保留 `.mvn/` 隐藏目录，设置自己的 Maven 坐标、项目元数据和 Java 包名，并用实际 API 替换 `Library` 示例类型。
+使用 JDK 25 和 Maven 3.10.3。复制本目录时保留 `.mvn/` 隐藏目录，设置自己的 Maven 坐标、项目元数据和 Java 包名，并用实际 API 替换 `Library` 示例类型。
 
 ```sh
 mvn -B -ntp clean verify
