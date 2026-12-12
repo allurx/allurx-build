@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, writeFile, rm, symlink, readFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -78,6 +79,25 @@ await test("separate nested workspace lock resolution, compatibility and new tem
         ["24.0.0", "24.1.0"]
     );
     assert.ok(!result.rows.some((r) => r.state === "unknown"));
+});
+
+await test("skip ignored snapshots without hiding tracked files or new projects", async () => {
+    const root = await mkdtemp(join(tmpdir(), "versions-git-"));
+    try {
+        execFileSync("git", ["init", "-q", root]);
+        await writeFile(join(root, ".gitignore"), "/work/\n/fixtures/*\n");
+        for (const folder of ["work", "tools", "fixtures"]) {
+            await mkdir(join(root, folder));
+            await writeFile(join(root, folder, "package.json"), "{}");
+        }
+        execFileSync("git", ["-C", root, "add", "-f", "fixtures/package.json"]);
+        await writeFile(join(root, "fixtures", "pom.xml"), "<project/>");
+        const result = await local(root);
+        assert.deepEqual(result.gaps, []);
+        assert.deepEqual([...result.files.keys()].sort(), ["fixtures/package.json", "tools/package.json"]);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
 });
 
 await test("read only ordinary files and never expose scripts, credentials or parse failures", async () => {

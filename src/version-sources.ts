@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { execFileSync } from "node:child_process";
 import { lstat, opendir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -37,6 +38,42 @@ class ScanError extends Error {}
  */
 export async function local(root: string): Promise<Snapshot> {
     const result = snapshot(root);
+    if (!(await lstat(root).catch(() => null))?.isDirectory()) {
+        result.gaps.push("invalid directory");
+        return result;
+    }
+
+    // 由 Git 判断忽略规则，保留受跟踪的例外及新建、尚未暂存的工程。
+    const ignored = new Set<string>();
+    try {
+        const git = await lstat(join(root, ".git")).catch((error: unknown) => {
+            if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+        });
+        if (git?.isDirectory() || git?.isFile()) {
+            const paths = execFileSync(
+                "git",
+                [
+                    "--no-optional-locks",
+                    "-c",
+                    "core.fsmonitor=false",
+                    "-C",
+                    root,
+                    "ls-files",
+                    "-z",
+                    "--others",
+                    "--ignored",
+                    "--exclude-standard",
+                    "--directory",
+                ],
+                { encoding: "utf8", stdio: "pipe", windowsHide: true }
+            );
+            for (const path of paths.split("\0")) ignored.add(path);
+        }
+    } catch {
+        result.gaps.push("cannot determine Git exclusions");
+        return result;
+    }
+
     let visited = 0;
     async function walk(prefix: string): Promise<void> {
         if (prefix.split("/").length > 32) {
@@ -51,6 +88,7 @@ export async function local(root: string): Promise<Snapshot> {
                 }
                 if (skipped.test(entry.name)) continue;
                 const path = prefix + entry.name;
+                if (ignored.has(entry.isDirectory() ? path + "/" : path)) continue;
                 if (!validPath(path) || entry.isSymbolicLink()) {
                     result.gaps.push("skipped: " + clean(path));
                     continue;
@@ -71,8 +109,7 @@ export async function local(root: string): Promise<Snapshot> {
             result.gaps.push("unreadable: " + prefix);
         }
     }
-    if ((await lstat(root).catch(() => null))?.isDirectory()) await walk("");
-    else result.gaps.push("invalid directory");
+    await walk("");
     return result;
 }
 
