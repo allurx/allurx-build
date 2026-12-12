@@ -38,14 +38,14 @@
         "LICENSE.txt"
     ],
     "scripts": {
-        "build": "npm run clean && node ../node_modules/typescript-native-compiler/bin/tsc --project tsconfig.build.json",
+        "build": "npm run clean && tsc --project tsconfig.build.json",
         "check": "npm run format:check && npm run lint && npm run type-check",
         "lint": "eslint . --max-warnings 0",
         "format:check": "prettier . --config configs/prettier.ts --check",
         "test": "node --test tests/consumer.test.ts",
         "verify": "npm run build && npm run check && npm test",
         "prepack": "npm run build",
-        "type-check": "node ../node_modules/typescript-native-compiler/bin/tsc -b --noEmit",
+        "type-check": "tsc -b --noEmit",
         "format": "prettier . --config configs/prettier.ts --write",
         "clean": "node scripts/clean.ts"
     },
@@ -72,8 +72,8 @@
         "@types/node": "26.6.11",
         "eslint": "10.16.0",
         "prettier": "3.10.2",
-        "typescript": "6.0.3",
-        "typescript-native-compiler": "npm:typescript@7.0.2",
+        "typescript": "npm:@typescript/typescript6@6.0.2",
+        "@allurx/tsc": "npm:typescript@7.0.2",
         "vite": "8.4.2",
         "jiti": "2.7.0"
     }

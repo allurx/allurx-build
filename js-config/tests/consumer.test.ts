@@ -188,7 +188,7 @@ for (const [environment, source, rule] of cases) {
         await context.test("TypeScript 7 commands coexist with the TypeScript 6 API alias", () => {
             const directory = join(temporary, "native-typescript-consumer");
             install(directory, tarball, ["eslint", "typescript", "@types/node", "jiti"], {
-                "@typescript/native": "npm:typescript@7.0.2",
+                "@allurx/tsc": "npm:typescript@7.0.2",
                 typescript: "npm:@typescript/typescript6@6.0.2",
             });
 
@@ -245,7 +245,9 @@ assert.ok(result?.messages.some((message) => message.ruleId === "@typescript-esl
 
         await context.test("browser builds load the optional Prettier and Vite integrations", () => {
             const directory = join(temporary, "web-consumer");
-            install(directory, tarball, ["eslint", "typescript", "@types/node", "prettier", "vite"]);
+            install(directory, tarball, ["eslint", "typescript", "@types/node", "prettier", "vite"], {
+                typescript: "6.0.3",
+            });
             write(
                 directory,
                 "index.html",
@@ -370,6 +372,7 @@ export default mergeConfig(base, { root: "site", plugins: [projectLicense()] });
                 consumer.devDependencies[manifest.name] = `file:${tarball.replaceAll("\\", "/")}`;
                 write(directory, "package.json", `${JSON.stringify(consumer, null, 4)}\n`);
                 npm(directory, ["install", "--ignore-scripts", "--no-audit", "--no-fund"]);
+                assert.match(npm(directory, ["exec", "--", "tsc", "--version"]), /^Version 7\./);
                 npm(directory, ["run", "verify"]);
 
                 if (template === "node-tool") {

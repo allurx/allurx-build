@@ -16,7 +16,7 @@
         "test": "node --test tests/*.test.ts",
         "verify": "npm run build && npm run check && npm test && npm test --workspace @allurx/js-config",
         "versions": "node src/versions.ts",
-        "type-check": "node ./node_modules/typescript-native-compiler/bin/tsc -b --noEmit",
+        "type-check": "tsc -b --noEmit",
         "lint": "eslint . --max-warnings 0",
         "format:check": "prettier . --check",
         "format": "prettier . --write"
@@ -26,8 +26,8 @@
     },
     "devDependencies": {
         "@types/node": "26.6.11",
-        "typescript": "6.0.3",
-        "typescript-native-compiler": "npm:typescript@7.0.2",
+        "typescript": "npm:@typescript/typescript6@6.0.2",
+        "@allurx/tsc": "npm:typescript@7.0.2",
         "@allurx/js-config": "file:./js-config",
         "eslint": "10.16.0",
         "prettier": "3.10.2",
