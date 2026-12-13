@@ -25,7 +25,7 @@
         "fflate": "0.8.4"
     },
     "devDependencies": {
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "typescript": "npm:@typescript/typescript6@6.0.2",
         "@allurx/tsc": "npm:typescript@7.0.2",
         "@allurx/js-config": "file:./js-config",
