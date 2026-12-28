@@ -74,7 +74,7 @@
         "prettier": "3.10.3",
         "typescript": "npm:@typescript/typescript6@6.0.2",
         "@allurx/tsc": "npm:typescript@7.0.2",
-        "vite": "8.4.2",
+        "vite": "8.4.6",
         "jiti": "2.7.0"
     }
 }
